@@ -1,24 +1,26 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowDownToLine, ArrowUpFromLine } from 'lucide-react';
+import { ArrowDownToLine, ArrowUpFromLine, SlidersHorizontal } from 'lucide-react';
 import { useStore } from '@/store';
 import { formatDate, formatNumber, formatINR } from '@/lib/utils';
 
 interface LedgerRow {
   date: string;
-  type: 'GRN' | 'Issue';
+  type: 'GRN' | 'Issue' | 'Adjustment';
   ref: string;
   project: string;
   qtyIn: number;
   qtyOut: number;
   balance: number;
   note?: string;
+  adjustmentType?: string;
 }
 
 export function StockLedger({ materialId, projectId }: { materialId: string; projectId?: string }) {
   const materials = useStore((s) => s.materials);
   const grns = useStore((s) => s.grns);
   const issues = useStore((s) => s.issues);
+  const adjustments = useStore((s) => s.adjustments);
   const projects = useStore((s) => s.projects);
 
   const material = materials.find((m) => m.id === materialId);
@@ -48,6 +50,19 @@ export function StockLedger({ materialId, projectId }: { materialId: string; pro
           qtyIn: 0, qtyOut: it.issuedQty,
           note: `${it.purpose} · ${it.workArea}`,
         });
+      });
+    });
+    adjustments.forEach((a) => {
+      if (a.materialId !== materialId) return;
+      if (projectId && a.projectId !== projectId) return;
+      if (a.approvalStatus !== 'Approved') return;
+      const p = projects.find((x) => x.id === a.projectId)?.name ?? '—';
+      entries.push({
+        date: a.date, type: 'Adjustment', ref: a.id, project: p,
+        qtyIn: a.delta > 0 ? a.delta : 0,
+        qtyOut: a.delta < 0 ? -a.delta : 0,
+        note: `${a.type} · ${a.reason.slice(0, 60)}${a.reason.length > 60 ? '...' : ''}`,
+        adjustmentType: a.type,
       });
     });
     entries.sort((a, b) => a.date.localeCompare(b.date));
@@ -98,13 +113,19 @@ export function StockLedger({ materialId, projectId }: { materialId: string; pro
               <tr key={i} className="hover:bg-slate-50">
                 <td className="td text-slate-600">{formatDate(r.date)}</td>
                 <td className="td">
-                  {r.type === 'GRN'
-                    ? <span className="inline-flex items-center gap-1 text-emerald-700"><ArrowDownToLine size={13} /> In</span>
-                    : <span className="inline-flex items-center gap-1 text-amber-700"><ArrowUpFromLine size={13} /> Out</span>}
+                  {r.type === 'GRN' && (
+                    <span className="inline-flex items-center gap-1 text-emerald-700"><ArrowDownToLine size={13} /> In</span>
+                  )}
+                  {r.type === 'Issue' && (
+                    <span className="inline-flex items-center gap-1 text-amber-700"><ArrowUpFromLine size={13} /> Out</span>
+                  )}
+                  {r.type === 'Adjustment' && (
+                    <span className="inline-flex items-center gap-1 text-purple-700"><SlidersHorizontal size={13} /> Adj</span>
+                  )}
                 </td>
                 <td className="td">
                   <Link
-                    to={r.type === 'GRN' ? `/incoming/${r.ref}` : `/outgoing/${r.ref}`}
+                    to={r.type === 'GRN' ? `/incoming/${r.ref}` : r.type === 'Issue' ? `/outgoing/${r.ref}` : `/adjustments/${r.ref}`}
                     className="text-brand-700 hover:underline font-medium"
                   >
                     {r.ref}

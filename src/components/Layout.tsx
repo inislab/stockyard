@@ -3,6 +3,7 @@ import { useState } from 'react';
 import {
   LayoutDashboard, PackagePlus, PackageMinus, Warehouse, Boxes,
   Users, FileBarChart2, Settings as SettingsIcon, Menu, X,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { useCurrentUser, useStore } from '@/store';
 import { can, ROLE_LABEL } from '@/lib/rbac';
@@ -22,6 +23,7 @@ const NAV: NavEntry[] = [
   { to: '/incoming', label: 'Incoming (GRN)', icon: <PackagePlus size={18} />, perm: 'grn.view' },
   { to: '/outgoing', label: 'Outgoing (Issue)', icon: <PackageMinus size={18} />, perm: 'issue.view' },
   { to: '/stock', label: 'Stock Summary', icon: <Warehouse size={18} />, perm: 'stock.view' },
+  { to: '/adjustments', label: 'Stock Adjustments', icon: <SlidersHorizontal size={18} />, perm: 'adjustment.view' },
   { to: '/masters', label: 'Masters', icon: <Boxes size={18} />, perm: 'masters.view' },
   { to: '/users', label: 'Users & Roles', icon: <Users size={18} />, perm: 'users.view' },
   { to: '/reports', label: 'Reports', icon: <FileBarChart2 size={18} />, perm: 'reports.view' },
@@ -159,6 +161,7 @@ function pageTitle(path: string): string {
   if (path.startsWith('/incoming')) return 'Incoming Material (GRN)';
   if (path.startsWith('/outgoing')) return 'Outgoing Material (Issue Slips)';
   if (path.startsWith('/stock')) return 'Stock Summary';
+  if (path.startsWith('/adjustments')) return 'Stock Adjustments';
   if (path.startsWith('/masters')) return 'Master Data';
   if (path.startsWith('/users')) return 'Users & Roles';
   if (path.startsWith('/reports')) return 'Reports';

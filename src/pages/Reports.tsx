@@ -16,6 +16,7 @@ export function Reports() {
   const materials = useStore((s) => s.materials);
   const vendors = useStore((s) => s.vendors);
   const projects = useStore((s) => s.projects);
+  const adjustments = useStore((s) => s.adjustments);
   const upsertMaterial = useStore((s) => s.upsertMaterial);
 
   const reports: { id: Report; label: string; desc: string }[] = [
@@ -70,7 +71,7 @@ export function Reports() {
       }));
     }
     if (report === 'stock') {
-      return computeStock(materials, grns, issues).map((r) => ({
+      return computeStock(materials, grns, issues, adjustments).map((r) => ({
         'Material': r.materialName, 'Category': r.category, 'Unit': r.unit,
         'Total Ordered': r.totalOrdered, 'Total Received': r.totalReceived,
         'Total Accepted': r.totalAccepted, 'Total Issued': r.totalIssued,
@@ -119,7 +120,7 @@ export function Reports() {
       });
     }
     return [];
-  }, [report, grns, issues, materials, vendors, projects]);
+  }, [report, grns, issues, materials, vendors, projects, adjustments]);
 
   function exportExcel() {
     if (!rows.length) return;

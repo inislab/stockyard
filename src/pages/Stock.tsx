@@ -1,10 +1,13 @@
 import { useMemo, useState } from 'react';
-import { Search, FileDown, Eye } from 'lucide-react';
+import { Search, FileDown, Eye, SlidersHorizontal } from 'lucide-react';
 import * as XLSX from 'xlsx';
+import { toast } from 'sonner';
 import { useStore, computeStock, useCurrentUser } from '@/store';
-import { formatINR, formatNumber, downloadBlob } from '@/lib/utils';
+import { formatINR, formatNumber, downloadBlob, nextId } from '@/lib/utils';
+import { can } from '@/lib/rbac';
 import { Modal } from '@/components/Modal';
 import { StockLedger } from '@/components/StockLedger';
+import { AdjustmentForm } from '@/components/forms/AdjustmentForm';
 
 export function Stock() {
   const user = useCurrentUser();
@@ -16,16 +19,21 @@ export function Stock() {
 
   const userProjects = user.projectIds.length ? user.projectIds : projects.map((p) => p.id);
 
+  const rolePerms = useStore((s) => s.rolePermissions);
+  const canAdjust = can(user.role, 'adjustment.create', rolePerms);
+
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
   const [alert, setAlert] = useState('');
   const [projectId, setProjectId] = useState('');
   const [ledgerId, setLedgerId] = useState<string | null>(null);
+  const [adjustFor, setAdjustFor] = useState<{ materialId: string; projectId: string } | null>(null);
 
+  const adjustments = useStore((s) => s.adjustments);
   const effectiveProject = projectId || undefined;
   const stock = useMemo(
-    () => computeStock(materials, grns, issues, effectiveProject),
-    [materials, grns, issues, effectiveProject],
+    () => computeStock(materials, grns, issues, adjustments, effectiveProject),
+    [materials, grns, issues, adjustments, effectiveProject],
   );
 
   const filtered = useMemo(() => {
@@ -166,9 +174,20 @@ export function Stock() {
                   {r.stockAlert === 'OUT' && <span className="badge-red">OUT</span>}
                 </td>
                 <td className="td">
-                  <button className="btn-ghost p-1.5" onClick={() => setLedgerId(r.materialId)} title="View ledger">
-                    <Eye size={15} />
-                  </button>
+                  <div className="flex items-center justify-end gap-1">
+                    <button className="btn-ghost p-1.5" onClick={() => setLedgerId(r.materialId)} title="View ledger">
+                      <Eye size={15} />
+                    </button>
+                    {canAdjust && (
+                      <button
+                        className="btn-ghost p-1.5 text-amber-700 hover:bg-amber-50"
+                        onClick={() => setAdjustFor({ materialId: r.materialId, projectId: effectiveProject ?? '' })}
+                        title="Quick adjust stock"
+                      >
+                        <SlidersHorizontal size={15} />
+                      </button>
+                    )}
+                  </div>
                 </td>
               </tr>
             ))}
@@ -179,6 +198,22 @@ export function Stock() {
       {ledgerId && (
         <Modal open={!!ledgerId} onClose={() => setLedgerId(null)} title="Stock Ledger" size="xl">
           <StockLedger materialId={ledgerId} projectId={effectiveProject} />
+        </Modal>
+      )}
+
+      {adjustFor && (
+        <Modal open={!!adjustFor} onClose={() => setAdjustFor(null)}
+               title={`Quick Adjust · ${materials.find((m) => m.id === adjustFor.materialId)?.name ?? ''}`} size="lg">
+          <AdjustmentForm
+            adjustmentId={nextId('ADJ', useStore.getState().adjustments.map((a) => a.id))}
+            defaultMaterialId={adjustFor.materialId}
+            defaultProjectId={adjustFor.projectId || projects.find((p) => userProjects.includes(p.id))?.id}
+            onCancel={() => setAdjustFor(null)}
+            onSaved={(id) => {
+              setAdjustFor(null);
+              toast.success(`${id} created`);
+            }}
+          />
         </Modal>
       )}
     </div>

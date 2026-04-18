@@ -22,6 +22,7 @@ export function IssueForm({ issueId, existing, onCancel, onSaved }: Props) {
   const workAreas = useStore((s) => s.workAreas);
   const grns = useStore((s) => s.grns);
   const allIssues = useStore((s) => s.issues);
+  const adjustments = useStore((s) => s.adjustments);
   const upsertIssue = useStore((s) => s.upsertIssue);
 
   const userProjects = user.projectIds.length ? user.projectIds : projects.map((p) => p.id);
@@ -52,8 +53,8 @@ export function IssueForm({ issueId, existing, onCancel, onSaved }: Props) {
   const [errors, setErrors] = useState<string[]>([]);
 
   const stockRows = useMemo(
-    () => computeStock(materials, grns, allIssues.filter((x) => x.id !== form.id), form.projectId || undefined),
-    [materials, grns, allIssues, form.projectId, form.id],
+    () => computeStock(materials, grns, allIssues.filter((x) => x.id !== form.id), adjustments, form.projectId || undefined),
+    [materials, grns, allIssues, adjustments, form.projectId, form.id],
   );
   const stockMap = useMemo(() => {
     const m = new Map<string, number>();

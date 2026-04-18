@@ -2,11 +2,12 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import type {
   Project, Vendor, Material, User, GRN, IssueSlip, MasterItem,
-  Settings, Role, Permission,
+  Settings, Role, Permission, StockAdjustment,
 } from '@/types';
 import {
   seedProjects, seedVendors, seedMaterials, seedUsers, seedGRNs, seedIssues,
   seedCategories, seedUnits, seedWorkAreas, seedPurposes, seedDepartments, seedSettings,
+  seedAdjustments,
 } from '@/data/seed';
 import { DEFAULT_ROLE_PERMISSIONS } from '@/lib/rbac';
 
@@ -54,6 +55,10 @@ interface AppState {
   upsertIssue: (i: IssueSlip) => void;
   deleteIssue: (id: string) => void;
 
+  adjustments: StockAdjustment[];
+  upsertAdjustment: (a: StockAdjustment) => void;
+  deleteAdjustment: (id: string) => void;
+
   resetAll: () => void;
 }
 
@@ -72,6 +77,7 @@ const initialState = {
   departments: seedDepartments,
   grns: seedGRNs,
   issues: seedIssues,
+  adjustments: seedAdjustments,
 };
 
 export const useStore = create<AppState>()(
@@ -133,10 +139,18 @@ export const useStore = create<AppState>()(
         }),
       deleteIssue: (id) => set((st) => ({ issues: st.issues.filter((i) => i.id !== id) })),
 
+      upsertAdjustment: (a) =>
+        set((st) => {
+          const idx = st.adjustments.findIndex((x) => x.id === a.id);
+          const adjustments = idx >= 0 ? st.adjustments.map((x, k) => (k === idx ? a : x)) : [a, ...st.adjustments];
+          return { adjustments };
+        }),
+      deleteAdjustment: (id) => set((st) => ({ adjustments: st.adjustments.filter((a) => a.id !== id) })),
+
       resetAll: () => set(initialState),
     }),
     {
-      name: 'stockyard-state-v2',
+      name: 'stockyard-state-v3',
       storage: createJSONStorage(() => localStorage),
     },
   ),
@@ -157,6 +171,7 @@ export interface StockRow {
   totalAccepted: number;
   totalRejected: number;
   totalIssued: number;
+  totalAdjustments: number;   // sum of approved deltas (can be negative)
   currentStock: number;
   minStockLevel: number;
   stockAlert: 'OK' | 'LOW STOCK' | 'OUT';
@@ -168,13 +183,15 @@ export function computeStock(
   materials: Material[],
   grns: GRN[],
   issues: IssueSlip[],
+  adjustments: StockAdjustment[],
   projectId?: string,
 ): StockRow[] {
   const filteredGrns = projectId ? grns.filter((g) => g.projectId === projectId) : grns;
   const filteredIssues = projectId ? issues.filter((i) => i.projectId === projectId) : issues;
+  const filteredAdj = projectId ? adjustments.filter((a) => a.projectId === projectId) : adjustments;
 
   return materials.map((m) => {
-    let totalOrdered = 0, totalReceived = 0, totalAccepted = 0, totalRejected = 0, totalIssued = 0;
+    let totalOrdered = 0, totalReceived = 0, totalAccepted = 0, totalRejected = 0, totalIssued = 0, totalAdjustments = 0;
     for (const g of filteredGrns) {
       for (const it of g.items) {
         if (it.materialId !== m.id) continue;
@@ -191,7 +208,12 @@ export function computeStock(
         totalIssued += it.issuedQty;
       }
     }
-    const currentStock = totalAccepted - totalIssued;
+    for (const a of filteredAdj) {
+      if (a.materialId !== m.id) continue;
+      if (a.approvalStatus !== 'Approved') continue;
+      totalAdjustments += a.delta;
+    }
+    const currentStock = totalAccepted - totalIssued + totalAdjustments;
     const stockAlert: StockRow['stockAlert'] =
       currentStock <= 0 ? 'OUT' : currentStock < m.minStockLevel ? 'LOW STOCK' : 'OK';
     return {
@@ -199,7 +221,7 @@ export function computeStock(
       materialName: m.name,
       category: m.category,
       unit: m.unit,
-      totalOrdered, totalReceived, totalAccepted, totalRejected, totalIssued,
+      totalOrdered, totalReceived, totalAccepted, totalRejected, totalIssued, totalAdjustments,
       currentStock,
       minStockLevel: m.minStockLevel,
       stockAlert,

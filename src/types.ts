@@ -5,6 +5,7 @@ export type Permission =
   | 'grn.view' | 'grn.create' | 'grn.edit' | 'grn.delete'
   | 'issue.view' | 'issue.create' | 'issue.edit' | 'issue.approve' | 'issue.delete'
   | 'stock.view'
+  | 'adjustment.view' | 'adjustment.create' | 'adjustment.approve' | 'adjustment.delete'
   | 'masters.view' | 'masters.manage'
   | 'users.view' | 'users.manage'
   | 'reports.view'
@@ -119,6 +120,36 @@ export interface IssueSlip {
   issuedBy: string;
   receivedBy: string;
   items: IssueItem[];
+  remarks?: string;
+  createdBy: string;
+  createdAt: string;
+}
+
+export type AdjustmentType =
+  | 'Physical Variance'
+  | 'Damage / Loss'
+  | 'Found / Excess'
+  | 'Wastage'
+  | 'Correction'
+  | 'Transfer In'
+  | 'Transfer Out'
+  | 'Theft'
+  | 'Other';
+
+export interface StockAdjustment {
+  id: string;            // ADJ-001 format
+  date: string;
+  projectId: string;
+  materialId: string;
+  type: AdjustmentType;
+  delta: number;          // signed: negative reduces stock, positive adds
+  systemCountAtEntry: number; // snapshot at time of request
+  physicalCount?: number;     // optional — only for Physical Variance
+  reason: string;
+  approvalStatus: ApprovalStatus;
+  requestedBy: string;
+  approvedBy?: string;
+  transferToProjectId?: string; // for Transfer Out
   remarks?: string;
   createdBy: string;
   createdAt: string;

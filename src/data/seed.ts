@@ -1,6 +1,6 @@
 import type {
   Project, Vendor, Material, User, GRN, IssueSlip, MasterItem, Settings,
-  GRNItem, IssueItem, IssueFlag, ApprovalStatus,
+  GRNItem, IssueItem, IssueFlag, ApprovalStatus, StockAdjustment, AdjustmentType,
 } from '@/types';
 
 // ---------- Masters (editable via UI) ----------
@@ -285,6 +285,47 @@ function buildIssues(grns: GRN[]): IssueSlip[] {
 
 export const seedGRNs: GRN[] = buildGRNs();
 export const seedIssues: IssueSlip[] = buildIssues(seedGRNs);
+
+// ---------- Stock Adjustments (12: mix of approved + pending + rejected) ----------
+function buildAdjustments(): StockAdjustment[] {
+  const specs: Array<{ matIdx: number; type: AdjustmentType; delta: number; reason: string; status: ApprovalStatus; days: number; requester: string }> = [
+    { matIdx: 4,  type: 'Damage / Loss',      delta: -50,  reason: 'Water seepage damaged 50kg in store corner', status: 'Approved', days: 45, requester: 'Ravi Kumar' },
+    { matIdx: 9,  type: 'Physical Variance',  delta: -80,  reason: 'Month-end stocktake variance', status: 'Approved', days: 30, requester: 'Kiran Desai' },
+    { matIdx: 14, type: 'Wastage',            delta: -120, reason: 'Breakage during unloading', status: 'Approved', days: 22, requester: 'Ravi Kumar' },
+    { matIdx: 0,  type: 'Found / Excess',     delta: 25,   reason: 'Extra bags found in rear storage', status: 'Approved', days: 18, requester: 'Kiran Desai' },
+    { matIdx: 24, type: 'Correction',         delta: -15,  reason: 'Double-counted in GRN-033', status: 'Approved', days: 12, requester: 'Arjun Mehta' },
+    { matIdx: 19, type: 'Theft',              delta: -40,  reason: 'Reported missing — incident logged', status: 'Approved', days: 8, requester: 'Kiran Desai' },
+    { matIdx: 5,  type: 'Physical Variance',  delta: -200, reason: 'Stocktake: physical 5500kg vs system 5700kg', status: 'Pending',  days: 3, requester: 'Ravi Kumar' },
+    { matIdx: 22, type: 'Damage / Loss',      delta: -8,   reason: 'Pipe cracked while relocating', status: 'Pending',  days: 2, requester: 'Suresh Nair' },
+    { matIdx: 26, type: 'Wastage',            delta: -30,  reason: 'Tiles broken during cutting', status: 'Pending',  days: 1, requester: 'Anjali Pawar' },
+    { matIdx: 10, type: 'Found / Excess',     delta: 40,   reason: 'Sand pile remeasured', status: 'Pending',  days: 1, requester: 'Manish Verma' },
+    { matIdx: 17, type: 'Correction',         delta: 100,  reason: 'Wrong issued qty in ISS-022 — returned unused', status: 'Rejected', days: 25, requester: 'Priya Shetty' },
+    { matIdx: 2,  type: 'Damage / Loss',      delta: -5,   reason: 'Bag torn in transit', status: 'Approved', days: 50, requester: 'Ravi Kumar' },
+  ];
+  return specs.map((s, i) => {
+    const mat = seedMaterials[s.matIdx]!;
+    const project = seedProjects[i % seedProjects.length]!;
+    return {
+      id: `ADJ-${String(i + 1).padStart(3, '0')}`,
+      date: daysAgo(s.days),
+      projectId: project.id,
+      materialId: mat.id,
+      type: s.type,
+      delta: s.delta,
+      systemCountAtEntry: 0, // snapshot — will be recomputed in UI if needed
+      physicalCount: s.type === 'Physical Variance' ? Math.max(0, 500 + s.delta) : undefined,
+      reason: s.reason,
+      approvalStatus: s.status,
+      requestedBy: s.requester,
+      approvedBy: s.status === 'Approved' ? 'Arjun Mehta' : s.status === 'Rejected' ? 'Arjun Mehta' : undefined,
+      remarks: undefined,
+      createdBy: 'u-02',
+      createdAt: daysAgo(s.days),
+    };
+  });
+}
+
+export const seedAdjustments: StockAdjustment[] = buildAdjustments();
 
 export const seedSettings: Settings = {
   companyName: 'Mahaan Realty',

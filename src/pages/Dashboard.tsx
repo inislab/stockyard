@@ -16,7 +16,8 @@ export function Dashboard() {
   const grns = useStore((s) => s.grns);
   const issues = useStore((s) => s.issues);
 
-  const stock = useMemo(() => computeStock(materials, grns, issues), [materials, grns, issues]);
+  const adjustments = useStore((s) => s.adjustments);
+  const stock = useMemo(() => computeStock(materials, grns, issues, adjustments), [materials, grns, issues, adjustments]);
 
   const kpis = useMemo(() => {
     const totalMaterials = materials.length;
@@ -36,12 +37,13 @@ export function Dashboard() {
       0,
     );
     const pendingApprovals = issues.filter((i) => i.approvalStatus === 'Pending').length;
+    const pendingAdjustments = adjustments.filter((a) => a.approvalStatus === 'Pending').length;
     return {
       totalMaterials, lowStock, totalValue, todayGRNs, todayIssues,
       last30GRNs: last30GRNs.length, last30Issues: last30Issues.length,
-      grnValue, pendingApprovals,
+      grnValue, pendingApprovals, pendingAdjustments,
     };
-  }, [materials, stock, grns, issues]);
+  }, [materials, stock, grns, issues, adjustments]);
 
   const categoryData = useMemo(() => {
     const map = new Map<string, number>();
@@ -95,7 +97,7 @@ export function Dashboard() {
         <KpiCard icon={<Package size={18} />} label="Distinct Materials" value={formatNumber(kpis.totalMaterials)} tone="blue" />
         <KpiCard icon={<Warehouse size={18} />} label="Low / Out of Stock" value={formatNumber(kpis.lowStock)} tone={kpis.lowStock ? 'red' : 'green'} />
         <KpiCard icon={<IndianRupee size={18} />} label="Stock Value" value={formatINR(kpis.totalValue)} tone="amber" />
-        <KpiCard icon={<AlertTriangle size={18} />} label="Pending Approvals" value={formatNumber(kpis.pendingApprovals)} tone={kpis.pendingApprovals ? 'amber' : 'green'} />
+        <KpiCard icon={<AlertTriangle size={18} />} label="Pending Approvals" value={formatNumber(kpis.pendingApprovals + kpis.pendingAdjustments)} sub={`${kpis.pendingApprovals} issues · ${kpis.pendingAdjustments} adjustments`} tone={(kpis.pendingApprovals + kpis.pendingAdjustments) ? 'amber' : 'green'} />
         <KpiCard icon={<TrendingUp size={18} />} label="GRNs (30 days)" value={formatNumber(kpis.last30GRNs)} sub={`Today: ${kpis.todayGRNs}`} tone="green" />
         <KpiCard icon={<TrendingDown size={18} />} label="Issues (30 days)" value={formatNumber(kpis.last30Issues)} sub={`Today: ${kpis.todayIssues}`} tone="blue" />
         <KpiCard icon={<IndianRupee size={18} />} label="Inward Value (30d)" value={formatINR(kpis.grnValue)} tone="amber" />
